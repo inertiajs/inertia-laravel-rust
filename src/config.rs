@@ -10,6 +10,7 @@ use crate::view::{RootView, View, default_root_view};
 
 type Share = dyn Fn(&Request) -> Props + Send + Sync;
 type ResolveUrl = dyn Fn(&Request) -> String + Send + Sync;
+type ObservePage = dyn Fn(&crate::Page) + Send + Sync;
 
 /// How Inertia renders pages for an application.
 ///
@@ -31,6 +32,7 @@ pub struct Config {
     pub(crate) shares: Vec<Arc<Share>>,
     pub(crate) url_resolver: Option<Arc<ResolveUrl>>,
     pub(crate) gateway: Option<Arc<dyn DynGateway>>,
+    pub(crate) page_observer: Option<Arc<ObservePage>>,
     pub(crate) encrypt_history: bool,
     pub(crate) expose_shared_prop_keys: bool,
     pub(crate) preserve_big_integers: bool,
@@ -53,6 +55,7 @@ impl Config {
             shares: Vec::new(),
             url_resolver: None,
             gateway: None,
+            page_observer: None,
             encrypt_history: false,
             expose_shared_prop_keys: true,
             preserve_big_integers: false,
@@ -90,6 +93,12 @@ impl Config {
 
     pub(crate) fn render_root_view(&self, view: &View<'_>) -> String {
         self.root_view.render(view)
+    }
+
+    /// Observe resolved pages when they render to HTTP, without reading the response body.
+    pub fn observe_page(mut self, observe: impl Fn(&crate::Page) + Send + Sync + 'static) -> Self {
+        self.page_observer = Some(Arc::new(observe));
+        self
     }
 
     /// Set the id of the element the app mounts in (`app` by default).
